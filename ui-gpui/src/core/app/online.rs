@@ -7,6 +7,10 @@
 //! the rest only in memory while this PC counts as open. Turned off: a goodbye, the id forgotten, nothing more. Only an
 //! installed Bloxkeep counts: a development copy or the checks never do, unless BLOXKEEP_ONLINE_URL points them at a server of
 //! their own.
+//!
+//! THIS FORK: the online count is disabled. `online_allowed` is false unless BLOXKEEP_ONLINE_URL points at a server of
+//! one's own, `tick_online` keeps `count_online` off in prefs.json (so the uninstaller sends nothing either), and
+//! `set_count_online` refuses to turn it on. Nothing here talks to the original author's bot.
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::LazyLock;
@@ -187,11 +191,19 @@ fn random_in(from: u32, to: u32) -> u32 {
 }
 
 impl App {
+    /// This fork: only a server of one's own (BLOXKEEP_ONLINE_URL) is ever talked to about the online count; the
+    /// updater being supported no longer turns it on.
     pub fn online_allowed(&self) -> bool {
-        self.updates.updater.borrow().supported() || online_test_url().is_some()
+        online_test_url().is_some()
     }
 
     pub fn tick_online(self: &Rc<Self>, now: Stamp) {
+        // Keep the switch off in prefs.json too, so nothing else that reads it (the uninstaller) reports either. Only
+        // a server of one's own (BLOXKEEP_ONLINE_URL) leaves it as it is.
+        if !self.online_allowed() && prefs::lock().count_online {
+            prefs::lock().count_online = false;
+            prefs::save();
+        }
         if self.online.online_sending.get() || now < self.online.next_online.get() || !prefs::lock().count_online || !self.online_allowed() {
             return;
         }
@@ -336,7 +348,7 @@ impl App {
         }
     }
 
-    // ───────────────────────────── what Bloxkeep's users play ─────────────────────────────
+    // ─────────────────────────── what Bloxkeep's users play ───────────────────────────
 
     /// The games (Roblox universes) this PC's accounts are in now, the ones Bloxkeep knows the universe of.
     pub fn playing_universes(&self) -> Vec<i64> {
@@ -473,6 +485,8 @@ impl App {
     }
 
     pub fn set_count_online(&self, on: bool) -> Value {
+        // This fork never turns the count on (unless BLOXKEEP_ONLINE_URL points at a server of one's own).
+        let on = on && self.online_allowed();
         prefs::lock().count_online = on;
         if !on {
             *self.online.community.borrow_mut() = None; // the sums again without this PC's place (community_now)
