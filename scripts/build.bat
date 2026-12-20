@@ -7,13 +7,13 @@ rem   Bloxkeep-Setup-Offline.exe    the same installer with everything inside, f
 rem   Bloxkeep-Portable.zip         no install; keeps its data in a "data" folder next to it; updates itself too
 rem   *.nupkg + releases.win.json   what installed copies download when they update
 rem Usage: scripts\build.bat [version] [github repo url]   e.g. scripts\build.bat 1.0.1
-rem The repo url defaults to Bloxkeep's GitHub repo; pass another one to build a fork. Updates only work while the repo is public. Each version needs its notes in RobloxManager\whatsnew.json
+rem The repo url defaults to this fork's GitHub repo (not the original author's, so builds never update to his binaries); pass another one to build a different fork. Updates only work while the repo is public. Each version needs its notes in RobloxManager\whatsnew.json
 rem (shown in the app after updating, and on the GitHub release); a quiet fix (1.0.7-alpha.1) has none. Publish with release.bat.
 setlocal
 cd /d "%~dp0.."
 set VERSION=1.0.0
 if not "%~1"=="" set VERSION=%~1
-set REPO=https://github.com/Bloxkeep/roblox-account-manager
+set REPO=https://github.com/Webcreator3478/roblox-account-manager
 if not "%~2"=="" set REPO=%~2
 
 if exist artifacts\app rmdir /s /q artifacts\app
