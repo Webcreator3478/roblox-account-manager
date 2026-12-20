@@ -20,15 +20,43 @@ static TLS: LazyLock<Arc<rustls::ClientConfig>> = LazyLock::new(|| {
     Arc::new(config)
 });
 
+/// Hosts of the original author's own servers: the "online count" ping, the update poll, Game stats' reports and shared
+/// pictures. This fork sends nothing to them: every HTTP agent starts from the builders below, and each carries `guard`,
+/// so a request to one of these hosts fails on this PC before anything is sent (whatever calls it, now or later).
+const DEVELOPER_HOSTS: &[&str] = &["bloxkeep-bot.bloxkeep-app.workers.dev", "letanlex.id.vn"];
+
+/// The host of an address, lower case, without credentials, port, path or a trailing dot.
+fn host_of(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let authority = authority.rsplit('@').next().unwrap_or("");
+    let host = if authority.starts_with('[') { authority.split(']').next().unwrap_or("") } else { authority.split(':').next().unwrap_or("") };
+    host.trim_end_matches('.').to_ascii_lowercase()
+}
+
+/// Whether an address is one of the original author's servers (the host itself or any subdomain of it).
+pub fn is_developer_host(url: &str) -> bool {
+    let host = host_of(url);
+    DEVELOPER_HOSTS.iter().any(|h| host == *h || host.ends_with(&format!(".{h}")))
+}
+
+/// Middleware of every agent: refuses a request to the original author's servers before it leaves the PC.
+fn guard(req: ureq::Request, next: ureq::MiddlewareNext) -> Result<ureq::Response, ureq::Error> {
+    if is_developer_host(req.url()) {
+        return Err(ureq::Error::from(std::io::Error::new(std::io::ErrorKind::ConnectionRefused, "blocked: this build sends nothing to the original author's servers")));
+    }
+    next.handle(req)
+}
+
 /// An agent builder with Windows' certificates and no proxy at all: for a call that must reach its host itself (a
 /// macro's web step, whose host is checked to be public: through a proxy only the proxy's address would be).
 pub fn builder_direct() -> ureq::AgentBuilder {
-    ureq::AgentBuilder::new().tls_config(TLS.clone())
+    ureq::AgentBuilder::new().tls_config(TLS.clone()).middleware(guard)
 }
 
 /// An agent builder with Windows' proxy and certificates; the caller adds its timeouts and the rest.
 pub fn builder() -> ureq::AgentBuilder {
-    let mut b = ureq::AgentBuilder::new().tls_config(TLS.clone());
+    let mut b = ureq::AgentBuilder::new().tls_config(TLS.clone()).middleware(guard);
     if let Some(p) = system_proxy() {
         b = b.proxy(p);
     }
@@ -143,7 +171,7 @@ pub fn noted<T>(what: &str, r: Result<T, String>) -> Result<T, String> {
 /// variable names and no WinINet or WinHTTP call, no "Internet Settings", no ProxyServer; checked 2026-11-15). A sign-in
 /// ticket is bound to the address that asked for it (tested with two real accounts, 2026-10-13), so it is asked this way.
 pub fn builder_like_roblox_client(host: &str) -> ureq::AgentBuilder {
-    let b = ureq::AgentBuilder::new().tls_config(TLS.clone());
+    let b = ureq::AgentBuilder::new().tls_config(TLS.clone()).middleware(guard);
     match env_proxy_for(host, |name| std::env::var(name).ok()).and_then(|p| ureq::Proxy::new(p).ok()) {
         Some(p) => b.proxy(p),
         None => b,
@@ -297,5 +325,31 @@ pub fn why_words(i18n: &crate::i18n::I18n, why: &str) -> String {
         i18n.t("net.unreachableWhy")
     } else {
         why.to_string()
+    }
+}
+
+#[cfg(test)]
+mod guard_tests {
+    use super::is_developer_host;
+
+    #[test]
+    fn blocks_the_original_authors_servers_only() {
+        for url in [
+            "https://bloxkeep-bot.bloxkeep-app.workers.dev/online/ping",
+            "https://BLOXKEEP-BOT.bloxkeep-app.workers.dev:443/latest",
+            "https://img.letanlex.id.vn/a.png",
+            "https://user:pw@img.letanlex.id.vn./a",
+        ] {
+            assert!(is_developer_host(url), "{url}");
+        }
+        for url in [
+            "https://www.roblox.com/",
+            "https://api.github.com/repos/x/y/releases",
+            "https://evil.com/?u=bloxkeep-bot.bloxkeep-app.workers.dev",
+            "https://evil.com/bloxkeep-bot.bloxkeep-app.workers.dev",
+            "https://notletanlex.id.vn/",
+        ] {
+            assert!(!is_developer_host(url), "{url}");
+        }
     }
 }
