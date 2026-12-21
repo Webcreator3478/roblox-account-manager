@@ -376,6 +376,9 @@ namespace BloxkeepSetup
             {
                 try
                 {
+                    // This fork: the online count is off, whatever prefs.json says.
+                    if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BLOXKEEP_ONLINE_URL")))
+                        return false;
                     string prefs = Path.Combine(DataDir, "prefs.json");
                     return !File.Exists(prefs) || !System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(prefs), "\"countOnline\"\\s*:\\s*false");
                 }
@@ -452,6 +455,9 @@ namespace BloxkeepSetup
         /// </summary>
         public static void SayRemoved(string why, string age, string app)
         {
+            // This fork: the uninstaller never reports anything. (Only a server of one's own, BLOXKEEP_ONLINE_URL, is ever asked.)
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BLOXKEEP_ONLINE_URL")))
+                return;
             string id = OnlineId();
             if (id == null)
                 return;
@@ -459,7 +465,7 @@ namespace BloxkeepSetup
             {
                 ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
                 string url = Environment.GetEnvironmentVariable("BLOXKEEP_ONLINE_URL");
-                var request = (HttpWebRequest)WebRequest.Create(string.IsNullOrEmpty(url) ? "https://bloxkeep-bot.bloxkeep-app.workers.dev/online/ping" : url);
+                var request = (HttpWebRequest)WebRequest.Create(url);
                 request.Method = "POST";
                 request.ContentType = "application/json";
                 request.Timeout = request.ReadWriteTimeout = 4000;
