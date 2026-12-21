@@ -7,8 +7,8 @@
 # number scripts\release-fix.ps1 next gives, e.g. git tag v1.0.7-alpha.1; its packages go inside the newest public release.
 # Try a build without releasing: Actions > Release > Run workflow, with "Publish the release" off; the files stay on
 # the run (Artifacts) for 14 days.
-# The web installer (Installer\Web\Bloxkeep-Setup.exe) is copied from the repository as it is, not built here: it stays
-# the same file in every release (see Installer\Web\make.bat).
+# The web installer (Installer\Web\Bloxkeep-Setup.exe) is built here by scripts\build.bat (Installer\Web\make.bat); this fork
+# does not commit a prebuilt copy.
 name: Release
 
 on:
