@@ -67,3 +67,4 @@ jobs:
           git add Installer/Setup/Setup.cs
           git commit -m "Setup: the uninstaller reports nothing (no 'removed' ping, countOnline treated as off)"
           git push origin HEAD:remove-telemetry
+# (re-pushed after Actions was enabled, so GitHub registers this workflow)
