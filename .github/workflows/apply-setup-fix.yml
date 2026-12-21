@@ -1,0 +1,69 @@
+# One-off: applies the telemetry fix to Installer/Setup/Setup.cs (the uninstaller's "removed" ping to the original
+# author's bot) as a real commit on remove-telemetry, so the file did not have to be retyped by hand. Run it once from
+# Actions > Apply Setup.cs fix > Run workflow (branch remove-telemetry), then delete this file.
+name: Apply Setup.cs fix
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: remove-telemetry
+      - name: Patch Setup.cs
+        run: |
+          python3 - <<'PY'
+          p = 'Installer/Setup/Setup.cs'
+          s = open(p, encoding='utf-8', newline='').read()
+          if 'This fork:' in s:
+              raise SystemExit('already patched')
+
+          old1 = '''                    string prefs = Path.Combine(DataDir, "prefs.json");
+                    return !File.Exists(prefs) ||'''
+          new1 = '''                    // This fork: the online count is off, whatever prefs.json says.
+                    if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BLOXKEEP_ONLINE_URL")))
+                        return false;
+                    string prefs = Path.Combine(DataDir, "prefs.json");
+                    return !File.Exists(prefs) ||'''
+
+          old2 = '''            string id = OnlineId();
+            if (id == null)
+                return;
+            try
+            {
+                ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2'''
+          new2 = '''            // This fork: the uninstaller never reports anything. (Only a server of one's own, BLOXKEEP_ONLINE_URL, is ever asked.)
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BLOXKEEP_ONLINE_URL")))
+                return;
+            string id = OnlineId();
+            if (id == null)
+                return;
+            try
+            {
+                ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2'''
+
+          old3 = 'string.IsNullOrEmpty(url) ? "https://bloxkeep-bot.bloxkeep-app.workers.dev/online/ping" : url'
+          new3 = 'url'
+
+          for old, new in ((old1, new1), (old2, new2), (old3, new3)):
+              if s.count(old) != 1:
+                  raise SystemExit('anchor not found exactly once: ' + old[:60])
+              s = s.replace(old, new)
+          if 'workers.dev' in s:
+              raise SystemExit('a workers.dev address is still in Setup.cs')
+          open(p, 'w', encoding='utf-8', newline='').write(s)
+          PY
+          git diff --stat
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Installer/Setup/Setup.cs
+          git commit -m "Setup: the uninstaller reports nothing (no 'removed' ping, countOnline treated as off)"
+          git push origin HEAD:remove-telemetry

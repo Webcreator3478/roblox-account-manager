@@ -21,7 +21,8 @@ rem A quiet fix (1.0.7-alpha.1) gets no release of its own: it goes inside the n
 echo %VERSION%| findstr /r /c:"-alpha\.[0-9][0-9]*$" >nul && goto :fix
 rem Only a number above the Latest release goes up: a lower one (a typo, an older branch's build run from Actions) became
 rem a release no copy installs, or the Latest over a newer one (review, 2026-10-30). Quiet fixes are checked in release-fix.ps1.
-powershell -NoProfile -Command "$r = ([Uri]'%~2').AbsolutePath.Trim('/'); $t = gh release view --repo $r --json tagName --jq .tagName; if ($LASTEXITCODE -ne 0 -or -not $t) { Write-Host ('Could not read the Latest release of ' + $r + '.'); exit 1 }; if ([version]('%VERSION%' -replace '-.*$', '') -le [version]$t.TrimStart('v')) { Write-Host ('%VERSION% is not above the Latest release, ' + $t + '.'); exit 1 }" || exit /b 1
+rem This fork: a repository with no release yet gets its first one (nothing to be above).
+powershell -NoProfile -Command "$r = ([Uri]'%~2').AbsolutePath.Trim('/'); $t = gh release view --repo $r --json tagName --jq .tagName; if ($LASTEXITCODE -ne 0 -or -not $t) { Write-Host ('No earlier release of ' + $r + ' found: this is its first.'); exit 0 }; if ([version]('%VERSION%' -replace '-.*$', '') -le [version]$t.TrimStart('v')) { Write-Host ('%VERSION% is not above the Latest release, ' + $t + '.'); exit 1 }" || exit /b 1
 set PRE=
 if not "%VERSION:-=%"=="%VERSION%" set PRE=--pre
 rem The tag goes on the commit that was built, not on the default branch's newest one (GitHub's choice for a new tag): a

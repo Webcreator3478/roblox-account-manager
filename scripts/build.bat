@@ -106,6 +106,9 @@ rem Bloxkeep-Setup.exe, the web installer, downloads it from the release and doe
 move /y dist\releases\BloxkeepApp-win-Setup.exe artifacts\VelopackSetup.exe >nul || goto :fail
 powershell -NoProfile -ExecutionPolicy Bypass -File Installer\Setup\info.ps1 %VERSION% || goto :fail
 %CSC% /out:dist\releases\Bloxkeep-Setup-Offline.exe /resource:artifacts\VelopackSetup.exe,VelopackSetup.exe Installer\Setup\Setup.cs artifacts\SetupInfo.cs || goto :fail
+rem This fork: the web installer is built here too (the committed copy was removed: an old one downloads from another
+rem repository), from this repo's Web.cs, so Bloxkeep-Setup.exe downloads this fork's Bloxkeep-Setup-Offline.exe.
+call Installer\Web\make.bat || goto :fail
 rem Plain names for the files people download, and the web installer and SHA256SUMS.txt in the upload list (the
 rem update packages keep vpk's names).
 powershell -NoProfile -ExecutionPolicy Bypass -File Installer\assets.ps1 || goto :fail
