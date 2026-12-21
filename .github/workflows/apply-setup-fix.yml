@@ -1,10 +1,12 @@
 # One-off: applies the telemetry fix to Installer/Setup/Setup.cs (the uninstaller's "removed" ping to the original
-# author's bot) as a real commit on remove-telemetry, so the file did not have to be retyped by hand. Run it once from
-# Actions > Apply Setup.cs fix > Run workflow (branch remove-telemetry), then delete this file.
+# author's bot) as a real commit on remove-telemetry, so the file did not have to be retyped by hand. It runs when this
+# file is pushed to remove-telemetry, then this file is deleted.
 name: Apply Setup.cs fix
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [remove-telemetry]
+    paths: ['.github/workflows/apply-setup-fix.yml']
 
 permissions:
   contents: write
@@ -67,4 +69,3 @@ jobs:
           git add Installer/Setup/Setup.cs
           git commit -m "Setup: the uninstaller reports nothing (no 'removed' ping, countOnline treated as off)"
           git push origin HEAD:remove-telemetry
-# (re-pushed after Actions was enabled, so GitHub registers this workflow)
