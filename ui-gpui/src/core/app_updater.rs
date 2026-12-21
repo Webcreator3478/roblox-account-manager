@@ -17,8 +17,8 @@ use crate::core::log;
 use crate::core::prefs;
 use crate::core::whats_new;
 
-/// Bloxkeep's own GitHub repo, where its releases are (scripts/build.bat's default for the C#'s UpdateRepo).
-const DEFAULT_REPO: &str = "https://github.com/Bloxkeep/roblox-account-manager";
+/// This fork's GitHub repo, where its releases are (scripts/build.bat's default for the C#'s UpdateRepo).
+const DEFAULT_REPO: &str = "https://github.com/Webcreator3478/roblox-account-manager";
 
 /// Where releases come from: Bloxkeep's repo, or BLOXKEEP_UPDATE_REPO=https://github.com/owner/name set at build time
 /// (a fork; set empty for a build that never updates).

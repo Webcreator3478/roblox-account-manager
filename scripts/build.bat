@@ -7,13 +7,13 @@ rem   Bloxkeep-Setup-Offline.exe    the same installer with everything inside, f
 rem   Bloxkeep-Portable.zip         no install; keeps its data in a "data" folder next to it; updates itself too
 rem   *.nupkg + releases.win.json   what installed copies download when they update
 rem Usage: scripts\build.bat [version] [github repo url]   e.g. scripts\build.bat 1.0.1
-rem The repo url defaults to Bloxkeep's GitHub repo; pass another one to build a fork. Updates only work while the repo is public. Each version needs its notes in RobloxManager\whatsnew.json
+rem The repo url defaults to this fork's GitHub repo (not the original author's, so builds never update to his binaries); pass another one to build a different fork. Updates only work while the repo is public. Each version needs its notes in RobloxManager\whatsnew.json
 rem (shown in the app after updating, and on the GitHub release); a quiet fix (1.0.7-alpha.1) has none. Publish with release.bat.
 setlocal
 cd /d "%~dp0.."
 set VERSION=1.0.0
 if not "%~1"=="" set VERSION=%~1
-set REPO=https://github.com/Bloxkeep/roblox-account-manager
+set REPO=https://github.com/Webcreator3478/roblox-account-manager
 if not "%~2"=="" set REPO=%~2
 
 if exist artifacts\app rmdir /s /q artifacts\app
@@ -106,6 +106,9 @@ rem Bloxkeep-Setup.exe, the web installer, downloads it from the release and doe
 move /y dist\releases\BloxkeepApp-win-Setup.exe artifacts\VelopackSetup.exe >nul || goto :fail
 powershell -NoProfile -ExecutionPolicy Bypass -File Installer\Setup\info.ps1 %VERSION% || goto :fail
 %CSC% /out:dist\releases\Bloxkeep-Setup-Offline.exe /resource:artifacts\VelopackSetup.exe,VelopackSetup.exe Installer\Setup\Setup.cs artifacts\SetupInfo.cs || goto :fail
+rem This fork: the web installer is built here too (the committed copy was removed: an old one downloads from another
+rem repository), from this repo's Web.cs, so Bloxkeep-Setup.exe downloads this fork's Bloxkeep-Setup-Offline.exe.
+call Installer\Web\make.bat || goto :fail
 rem Plain names for the files people download, and the web installer and SHA256SUMS.txt in the upload list (the
 rem update packages keep vpk's names).
 powershell -NoProfile -ExecutionPolicy Bypass -File Installer\assets.ps1 || goto :fail
