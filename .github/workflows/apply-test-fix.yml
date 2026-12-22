@@ -1,0 +1,70 @@
+# One-off: makes the online-count and latest-version checks pass again with the telemetry removed. The real author's
+# servers stay unreachable; the code only runs for a server of one's own (BLOXKEEP_ONLINE_URL / BLOXKEEP_LATEST_URL),
+# which is what the checks use. Runs when this file is pushed to main, commits the change, then this file is deleted.
+name: Apply check fix
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/apply-test-fix.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Patch online.rs and latest.rs
+        run: |
+          python3 - <<'PY'
+          def rep(s, old, new):
+              if s.count(old) != 1:
+                  raise SystemExit('anchor not found exactly once: ' + old[:70])
+              return s.replace(old, new)
+
+          p = 'ui-gpui/src/core/app/online.rs'
+          s = open(p, encoding='utf-8', newline='').read()
+          if 'count_off_here' in s:
+              raise SystemExit('online.rs already patched')
+          s = rep(s, '        if !self.online_allowed() && prefs::lock().count_online {', '        if self.count_off_here() && prefs::lock().count_online {')
+          s = rep(s, '        let on = on && self.online_allowed();', '        let on = on && !self.count_off_here();')
+          helper = (
+              "    /// An installed copy (the updater is supported) with no server of one's own set: the count is kept off in prefs.json\n"
+              "    /// and cannot be turned on. A copy that is not installed (a development copy, the checks) is left as it is: it never\n"
+              "    /// reports anything anyway, because `online_allowed` is false without BLOXKEEP_ONLINE_URL.\n"
+              "    fn count_off_here(&self) -> bool {\n"
+              "        online_test_url().is_none() && self.updates.updater.borrow().supported()\n"
+              "    }\n"
+              "\n"
+          )
+          s = rep(s, '    pub fn tick_online(self: &Rc<Self>, now: Stamp) {', helper + '    pub fn tick_online(self: &Rc<Self>, now: Stamp) {')
+          open(p, 'w', encoding='utf-8', newline='').write(s)
+
+          p = 'ui-gpui/src/core/app/latest.rs'
+          s = open(p, encoding='utf-8', newline='').read()
+          if 'LATEST_POLL_ENABLED' not in s:
+              raise SystemExit('latest.rs already patched')
+          s = rep(s, '        let supported = self.updates.updater.borrow().supported();\n', '')
+          s = rep(s, '        if !LATEST_POLL_ENABLED || self.latest.latest_looking.get() || now < self.latest.next_latest_look.get() || !prefs::lock().check_updates || !(supported || latest_test_url().is_some()) {',
+                     '        if latest_test_url().is_none() || self.latest.latest_looking.get() || now < self.latest.next_latest_look.get() || !prefs::lock().check_updates {')
+          old = ("/// This fork never asks the original author's bot which version is newest (net.rs refuses that host as well): its updates\n"
+                 "/// come from the releases of the repository it was built for (BLOXKEEP_UPDATE_REPO), checked hourly by the updater.\n"
+                 "pub const LATEST_POLL_ENABLED: bool = false;\n")
+          new = ("// This fork never asks the original author's bot which version is newest (net.rs refuses that host as well): only a\n"
+                 "// server of one's own (BLOXKEEP_LATEST_URL) is asked. Its updates come from the releases of the repository it was built\n"
+                 "// for (BLOXKEEP_UPDATE_REPO), checked hourly by the updater.\n")
+          s = rep(s, old, new)
+          open(p, 'w', encoding='utf-8', newline='').write(s)
+          PY
+          git diff --stat
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ui-gpui/src/core/app/online.rs ui-gpui/src/core/app/latest.rs
+          git commit -m "online/latest: the author's servers stay unreachable; the checks use a server of their own again"
+          git push origin HEAD:main
