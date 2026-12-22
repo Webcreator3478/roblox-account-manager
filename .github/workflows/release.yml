@@ -9,7 +9,7 @@
 # the run (Artifacts) for 14 days.
 # The web installer (Installer\Web\Bloxkeep-Setup.exe) is built here by scripts\build.bat (Installer\Web\make.bat); this fork
 # does not commit a prebuilt copy.
-# When the build fails, the end of its log is posted as a comment on pull request #2 (the run's logs need a sign-in).
+# When the build fails, its FAIL and panic lines are posted as a comment on pull request #2 (the run's logs need a sign-in).
 name: Release
 
 on:
@@ -69,16 +69,17 @@ jobs:
       - name: Build ${{ steps.version.outputs.value }}
         shell: cmd
         run: scripts\build.bat ${{ steps.version.outputs.value }} https://github.com/${{ github.repository }} > build.log 2>&1
-      - name: Post the end of the build log
+      - name: Post the failures of the build log
         if: failure()
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tail = (Get-Content build.log -Tail 150 -ErrorAction SilentlyContinue) -join "`n"
           $fence = '`' * 3
-          $body = "Release build failed. Last lines of the build log:`n$fence`n$tail`n$fence"
-          if ($body.Length -gt 60000) { $body = $body.Substring($body.Length - 60000) }
+          $hits = Select-String -Path build.log -Pattern '^\s*FAIL|panicked|check\(s\) failed|error(\[|:)|Build failed' -Context 1,1 | Select-Object -First 70 | ForEach-Object { $_.ToString() }
+          $tail = (Get-Content build.log -Tail 12 -ErrorAction SilentlyContinue) -join "`n"
+          $body = "Release build failed. FAIL / panic / error lines of the build log:`n$fence`n" + ($hits -join "`n") + "`n$fence`nLast lines:`n$fence`n$tail`n$fence"
+          if ($body.Length -gt 60000) { $body = $body.Substring(0, 60000) }
           $body | gh issue comment 2 --repo ${{ github.repository }} --body-file -
       - name: Keep the files on the run
         uses: actions/upload-artifact@v4
