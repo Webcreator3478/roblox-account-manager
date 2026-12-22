@@ -18,9 +18,9 @@ use crate::core::{prefs, rt};
 
 pub const LATEST_URL: &str = "https://bloxkeep-bot.bloxkeep-app.workers.dev/latest";
 pub const LATEST_LOOK: Duration = Duration::from_secs(5 * 60);
-/// This fork never asks the original author's bot which version is newest (net.rs refuses that host as well): its updates
-/// come from the releases of the repository it was built for (BLOXKEEP_UPDATE_REPO), checked hourly by the updater.
-pub const LATEST_POLL_ENABLED: bool = false;
+// This fork never asks the original author's bot which version is newest (net.rs refuses that host as well): only a
+// server of one's own (BLOXKEEP_LATEST_URL) is asked. Its updates come from the releases of the repository it was built
+// for (BLOXKEEP_UPDATE_REPO), checked hourly by the updater.
 
 /// The instance fields AppController.Latest.cs declares.
 pub struct LatestState {
@@ -73,8 +73,7 @@ pub fn is_newer_version(latest: &str, current: Option<&str>) -> bool {
 
 impl App {
     pub fn tick_latest(self: &Rc<Self>, now: Stamp) {
-        let supported = self.updates.updater.borrow().supported();
-        if !LATEST_POLL_ENABLED || self.latest.latest_looking.get() || now < self.latest.next_latest_look.get() || !prefs::lock().check_updates || !(supported || latest_test_url().is_some()) {
+        if latest_test_url().is_none() || self.latest.latest_looking.get() || now < self.latest.next_latest_look.get() || !prefs::lock().check_updates {
             return;
         }
         self.latest.next_latest_look.set(now.plus_secs(LATEST_LOOK.as_secs_f64()));

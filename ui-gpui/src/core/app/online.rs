@@ -197,10 +197,17 @@ impl App {
         online_test_url().is_some()
     }
 
+    /// An installed copy (the updater is supported) with no server of one's own set: the count is kept off in prefs.json
+    /// and cannot be turned on. A copy that is not installed (a development copy, the checks) is left as it is: it never
+    /// reports anything anyway, because `online_allowed` is false without BLOXKEEP_ONLINE_URL.
+    fn count_off_here(&self) -> bool {
+        online_test_url().is_none() && self.updates.updater.borrow().supported()
+    }
+
     pub fn tick_online(self: &Rc<Self>, now: Stamp) {
         // Keep the switch off in prefs.json too, so nothing else that reads it (the uninstaller) reports either. Only
         // a server of one's own (BLOXKEEP_ONLINE_URL) leaves it as it is.
-        if !self.online_allowed() && prefs::lock().count_online {
+        if self.count_off_here() && prefs::lock().count_online {
             prefs::lock().count_online = false;
             prefs::save();
         }
@@ -486,7 +493,7 @@ impl App {
 
     pub fn set_count_online(&self, on: bool) -> Value {
         // This fork never turns the count on (unless BLOXKEEP_ONLINE_URL points at a server of one's own).
-        let on = on && self.online_allowed();
+        let on = on && !self.count_off_here();
         prefs::lock().count_online = on;
         if !on {
             *self.online.community.borrow_mut() = None; // the sums again without this PC's place (community_now)
